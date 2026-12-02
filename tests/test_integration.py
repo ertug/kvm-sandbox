@@ -2,18 +2,19 @@
 
 These run the actual script, which calls sudo, downloads the cloud image (cached
 after the first run), creates a real VM on the configured bridge, waits for it
-to come up over SSH, and deletes it.  They are meant to be run manually on a
-host already set up per the README (bridge, nftables rules, libvirt/KVM stack,
-SSH key).
+to come up over SSH, and deletes it.  They are meant to be run on a host
+already set up per the README (bridge, nftables rules, libvirt/KVM stack, SSH
+key): by hand on yours, or in CI on a fresh runner that the workflow sets up
+first (.github/workflows/integration.yml).
 
 Run from the repo root:
 
     python3 -m unittest discover -s tests -v
 
 Notes:
-- Expect sudo prompts, and a VM password prompt unless `password` is set in
-  sandbox_config.py (needed to install nmap in the guest and to run the
-  containment check).
+- Expect sudo prompts on the host, but no VM password prompt: the lifecycle
+  test sets $KVM_SANDBOX_PASSWORD to a fixed test password, which both `create`
+  and `check` pick up ahead of sandbox_config.py.
 - The lifecycle test uses the VM name sandbox253-inttest; its IP must be free
   on your subnet.
 - The full run can take a few minutes: image download on the first run, then VM

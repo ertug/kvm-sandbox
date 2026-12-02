@@ -1,5 +1,8 @@
 # kvm-sandbox
 
+[![Integration tests](https://github.com/ertug/kvm-sandbox/actions/workflows/integration.yml/badge.svg?branch=main)](https://github.com/ertug/kvm-sandbox/actions/workflows/integration.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Gives an AI agent (or any untrusted code) a full, hardened sandbox VM that can
 reach the internet but nothing on your network. Sandboxes are persistent,
 per-project development VMs: you provision one once (optionally with your own
@@ -8,6 +11,19 @@ setup script), then work in it over SSH and manage it through interfaces like
 [Cockpit](https://cockpit-project.org/) (web UI), or `virsh` (CLI). See the [blog
 post](https://karamatli.com/posts/network-isolated-kvm-sandbox-ai-agents/)
 for a complete configuration guide, including context and discussion.
+
+<table>
+<tr>
+<td align="center">
+<img src="assets/defense-in-depth.png" height="340"
+     alt="Nested defense-in-depth boundaries: the host holds your credentials and files and runs only terminals, browsers, or editor UIs. Inside a hardware-virtualized sandbox VM live the editors and their extensions, AI agents and MCP servers, and any other dev tools, connected to the host over SSH/HTTP(S). Untrusted code and its dependencies run one layer deeper, inside a kernel-namespaced container.">
+</td>
+<td align="center">
+<img src="assets/network.png" height="340"
+     alt="Sandbox VM network diagram: the host can reach the sandbox VM, and the VM can reach the internet, but the VM is blocked from reaching the host and every other private address range.">
+</td>
+</tr>
+</table>
 
 What it does:
 
@@ -44,21 +60,8 @@ What it does:
   your trust base, and it runs with near-native performance.
 
 It is designed to be distro-agnostic, with any cloud-init cloud image on the
-guest and a plain libvirt/KVM stack on the host (the host setup is only tested
-on Debian).
-
-<table>
-<tr>
-<td align="center">
-<img src="assets/defense-in-depth.png" height="340"
-     alt="Nested defense-in-depth boundaries: the host holds your credentials and files and runs only terminals, browsers, or editor UIs. Inside a hardware-virtualized sandbox VM live the editors and their extensions, AI agents and MCP servers, and any other dev tools, connected to the host over SSH/HTTP(S). Untrusted code and its dependencies run one layer deeper, inside a kernel-namespaced container.">
-</td>
-<td align="center">
-<img src="assets/network.png" height="340"
-     alt="Sandbox VM network diagram: the host can reach the sandbox VM, and the VM can reach the internet, but the VM is blocked from reaching the host and every other private address range.">
-</td>
-</tr>
-</table>
+guest and a plain libvirt/KVM stack on the host (the host setup is tested on
+Debian, and in CI on Ubuntu 26.04).
 
 ## Prerequisites
 
@@ -73,12 +76,12 @@ on Debian).
   `curl` `openssl` `sudo` `iputils-ping` (Debian/Ubuntu names; the last four
    are typically already installed)
 - **Python:** 3.8+, standard library only.
-- **Bridge network:** a libvirt network definition is provided
-  ([`host-setup/libvirt-net/kvm-sandbox.xml`](host-setup/libvirt-net/kvm-sandbox.xml)).
-- **Firewall rules:** a drop-in nftables ruleset is provided
-  ([`host-setup/nftables/kvm-sandbox.conf`](host-setup/nftables/kvm-sandbox.conf)).
-- **IP forwarding:** a drop-in sysctl config is provided
-  ([`host-setup/sysctl/99-kvm-sandbox.conf`](host-setup/sysctl/99-kvm-sandbox.conf)).
+- **Bridge network:** libvirt network definition in
+  [`host-setup/libvirt-net/kvm-sandbox.xml`](host-setup/libvirt-net/kvm-sandbox.xml).
+- **Firewall rules:** drop-in nftables ruleset in
+  [`host-setup/nftables/kvm-sandbox.conf`](host-setup/nftables/kvm-sandbox.conf).
+- **IP forwarding:** drop-in sysctl config in
+  [`host-setup/sysctl/99-kvm-sandbox.conf`](host-setup/sysctl/99-kvm-sandbox.conf).
 - **SSH key:** run `ssh-keygen -t ed25519` if you don't already have one.
 
 See the [configuration
@@ -172,3 +175,7 @@ above, run from the repo root:
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+CI runs the same tests on every pull request and push to `main`, on a fresh
+Ubuntu runner that the workflow sets up first
+([`.github/workflows/integration.yml`](.github/workflows/integration.yml)).

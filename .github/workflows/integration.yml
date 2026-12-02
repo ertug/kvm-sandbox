@@ -1,0 +1,63 @@
+name: Integration tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a PR cancels its running test; other runs never share a group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for KVM
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm is not available on this runner; the lifecycle test needs hardware virtualization."
+            exit 1
+          fi
+          # No udev rule needed: VMs run under libvirt as libvirt-qemu, which
+          # is in the kvm group; the runner user never opens /dev/kvm.
+          ls -l /dev/kvm
+
+      - name: Install host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            qemu-system-x86 qemu-utils libvirt-daemon-system virt-install \
+            ovmf xorriso nftables
+
+      - name: Set up host per the README
+        run: |
+          sudo cp host-setup/sysctl/99-kvm-sandbox.conf /etc/sysctl.d/
+          sudo sysctl --system > /dev/null
+          sudo virsh net-define host-setup/libvirt-net/kvm-sandbox.xml
+          sudo virsh net-start kvm-sandbox
+          sudo nft -f host-setup/nftables/kvm-sandbox.conf
+          # Docker (preinstalled on the runner) sets the iptables FORWARD policy
+          # to DROP, which would also drop the sandbox's forwarded traffic.
+          sudo iptables -P FORWARD ACCEPT
+          ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
+
+      - name: Run tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          set +e
+          sudo virsh list --all
+          sudo virsh net-list --all
+          ip -4 addr
+          sudo nft list ruleset
+          sudo sh -c 'tail -n 100 /var/log/libvirt/qemu/*.log'
